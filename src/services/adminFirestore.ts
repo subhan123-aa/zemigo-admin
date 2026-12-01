@@ -1048,25 +1048,58 @@ export function subscribeProducts(
           raw.approvalStatus,
           false
         );
+        const imagesList = Array.isArray(raw.images)
+          ? raw.images.filter(
+              (item): item is string =>
+                typeof item === 'string' && item.trim().length > 0
+            )
+          : [];
+        const primaryImage =
+          typeof raw.imageUrl === 'string' && raw.imageUrl.trim()
+            ? raw.imageUrl.trim()
+            : imagesList[0];
+
         return {
           id: d.id,
           name: String(raw.name ?? 'Product'),
           brand: String(raw.brand ?? ''),
+          sku: typeof raw.sku === 'string' && raw.sku.trim() ? raw.sku.trim() : undefined,
+          description:
+            typeof raw.description === 'string' && raw.description.trim()
+              ? raw.description.trim()
+              : undefined,
           categoryId: String(raw.categoryId ?? raw.category_id ?? ''),
           categoryName: String(raw.categoryName ?? raw.category ?? 'General'),
+          subcategoryName:
+            typeof raw.subcategoryName === 'string' && raw.subcategoryName.trim()
+              ? raw.subcategoryName.trim()
+              : typeof raw.subcategory === 'string' && raw.subcategory.trim()
+                ? raw.subcategory.trim()
+                : undefined,
           vendorId: String(raw.vendor_id ?? raw.vendorId ?? ''),
           vendorName: String(raw.vendorName ?? raw.vendor_name ?? 'Vendor'),
           price: Number(raw.price ?? raw.selling_price ?? 0),
           originalPrice: Number(raw.originalPrice ?? raw.mrp ?? raw.price ?? 0),
           stockQuantity: Number(raw.stockQuantity ?? raw.stockCount ?? raw.stock ?? 0),
           inStock: Boolean(raw.inStock ?? true),
+          size: typeof raw.size === 'string' && raw.size.trim() ? raw.size.trim() : undefined,
+          color: typeof raw.color === 'string' && raw.color.trim() ? raw.color.trim() : undefined,
+          material:
+            typeof raw.material === 'string' && raw.material.trim()
+              ? raw.material.trim()
+              : undefined,
+          returnPolicy:
+            typeof raw.returnPolicy === 'string' && raw.returnPolicy.trim()
+              ? raw.returnPolicy.trim()
+              : undefined,
           approvalStatus,
           rejectionReason:
             typeof raw.rejectionReason === 'string'
               ? raw.rejectionReason
               : undefined,
           rating: Number(raw.rating ?? 4.5),
-          imageUrl: typeof raw.imageUrl === 'string' ? raw.imageUrl : undefined,
+          imageUrl: primaryImage,
+          images: imagesList.length > 0 ? imagesList : primaryImage ? [primaryImage] : undefined,
           createdAt: parseFirestoreDate(raw.createdAt ?? raw.created_at),
         };
       });
@@ -1115,6 +1148,11 @@ export function subscribeCategories(
               : undefined,
           imageUrl: resolvedImg,
           iconUrl: iconUrlRaw ?? resolvedImg,
+          subcategories: Array.isArray(raw.subcategories)
+            ? raw.subcategories
+                .map((s) => String(s ?? '').trim())
+                .filter(Boolean)
+            : undefined,
           displayOrder:
             raw.displayOrder !== undefined && raw.displayOrder !== null
               ? Number(raw.displayOrder)
@@ -1875,45 +1913,102 @@ export async function toggleVendorActiveInFirestore(
 
 export async function createProductInFirestore(input: {
   name: string;
-  brand: string;
+  brand?: string;
+  sku?: string;
+  description?: string;
+  categoryId?: string;
   categoryName: string;
-  vendorName: string;
+  subcategoryName?: string;
+  size?: string;
+  color?: string;
+  material?: string;
+  vendorId?: string;
+  vendorName?: string;
+  createdBy?: string | null;
+  createdByEmail?: string | null;
   price: number;
-  originalPrice: number;
+  originalPrice?: number;
+  stockQuantity?: number;
+  returnPolicy?: string;
   imageUrl?: string;
-}): Promise<void> {
+  imageUrls?: string[];
+}): Promise<string> {
   if (!firestoreDb) {
     throw new Error('Firebase Firestore is not configured.');
   }
+  const cleanOriginalPrice =
+    input.originalPrice && input.originalPrice >= input.price
+      ? input.originalPrice
+      : input.price;
   const discountPercentage =
-    input.originalPrice > input.price
+    cleanOriginalPrice > input.price
       ? Math.round(
-          ((input.originalPrice - input.price) / input.originalPrice) * 100
+          ((cleanOriginalPrice - input.price) / cleanOriginalPrice) * 100
         )
       : 0;
+  const cleanStock =
+    typeof input.stockQuantity === 'number' &&
+    Number.isFinite(input.stockQuantity) &&
+    input.stockQuantity >= 0
+      ? Math.floor(input.stockQuantity)
+      : 25;
+  const cleanImages = (input.imageUrls ?? [])
+    .map((u) => u.trim())
+    .filter(Boolean);
+  const coverImage =
+    cleanImages[0] ?? (input.imageUrl ? input.imageUrl.trim() : null);
+  const resolvedBrand = (input.brand ?? '').trim();
+  const resolvedVendorName = (input.vendorName ?? '').trim() || 'ZemiGo Official';
+  const resolvedVendorId = (input.vendorId ?? '').trim() || 'vendor-zemigo';
+  const cleanSubcategory = (input.subcategoryName ?? '').trim();
+  const cleanSize = (input.size ?? '').trim();
+  const cleanColor = (input.color ?? '').trim();
+  const cleanMaterial = (input.material ?? '').trim();
 
-  await addDoc(collection(firestoreDb, ZEMIGO_COLLECTIONS.products), {
+  const docRef = await addDoc(collection(firestoreDb, ZEMIGO_COLLECTIONS.products), {
     name: input.name.trim(),
-    brand: input.brand.trim(),
+    title: input.name.trim(),
+    brand: resolvedBrand,
+    sku: (input.sku ?? '').trim() || null,
+    description: (input.description ?? '').trim(),
+    categoryId: (input.categoryId ?? '').trim(),
+    category_id: (input.categoryId ?? '').trim(),
     categoryName: input.categoryName.trim(),
     category: input.categoryName.trim(),
-    vendorName: input.vendorName.trim(),
-    vendor_name: input.vendorName.trim(),
+    subcategoryName: cleanSubcategory || null,
+    subcategory: cleanSubcategory || null,
+    size: cleanSize || null,
+    sizes: cleanSize ? [cleanSize] : [],
+    color: cleanColor || null,
+    material: cleanMaterial || null,
+    vendorId: resolvedVendorId,
+    vendor_id: resolvedVendorId,
+    vendorName: resolvedVendorName,
+    vendor_name: resolvedVendorName,
+    createdBy: input.createdBy ?? null,
+    createdByEmail: input.createdByEmail ?? null,
+    createdByRole: 'admin',
     price: input.price,
+    sellingPrice: input.price,
     selling_price: input.price,
-    originalPrice: input.originalPrice,
-    mrp: input.originalPrice,
+    originalPrice: cleanOriginalPrice,
+    mrp: cleanOriginalPrice,
     discountPercentage,
-    imageUrl: input.imageUrl ?? null,
-    stockQuantity: 25,
-    inStock: true,
+    imageUrl: coverImage,
+    images: cleanImages.length > 0 ? cleanImages : coverImage ? [coverImage] : [],
+    stockQuantity: cleanStock,
+    stockCount: cleanStock,
+    inStock: cleanStock > 0,
+    returnPolicy: (input.returnPolicy ?? '').trim() || '7 Days Return',
     approvalStatus: 'approved',
     approvedAt: serverTimestamp(),
+    approvedBy: input.createdBy ?? null,
     rating: 4.5,
     reviewCount: 0,
     createdAt: serverTimestamp(),
     created_at: new Date().toISOString(),
   });
+  return docRef.id;
 }
 
 export async function approveProductInFirestore(

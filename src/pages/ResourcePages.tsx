@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { Link, useLocation } from 'react-router-dom';
 
 import { useAuth } from '@/context/AuthContext';
 import { isFirebaseConfigured } from '@/lib/firebase';
@@ -9,7 +10,6 @@ import {
   approveProductInFirestore,
   approveVendorInFirestore,
   createCouponInFirestore,
-  createProductInFirestore,
   createVendorInFirestore,
   deleteCouponInFirestore,
   rejectProductInFirestore,
@@ -325,113 +325,40 @@ export const VendorsPage: React.FC = () => {
 
 export const ProductsPage: React.FC = () => {
   const { user } = useAuth();
+  const location = useLocation();
   const [products, setProducts] = useState<AdminProductRecord[]>([]);
-  const [name, setName] = useState('');
-  const [brand, setBrand] = useState('');
-  const [categoryName, setCategoryName] = useState('Electronics');
-  const [vendorName, setVendorName] = useState('');
-  const [price, setPrice] = useState('');
-  const [originalPrice, setOriginalPrice] = useState('');
-  const [imageFile, setImageFile] = useState<File | null>(null);
-  const [saving, setSaving] = useState(false);
+
+  const createdProductName = (
+    location.state as { createdProductName?: string } | null
+  )?.createdProductName;
 
   useEffect(() => subscribeProducts(setProducts), []);
 
-  const handleCreate = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!name.trim() || !price) return;
-    setSaving(true);
-    try {
-      let imageUrl: string | undefined;
-      if (imageFile) {
-        imageUrl = await uploadAdminAsset('products', imageFile);
-      }
-      await createProductInFirestore({
-        name,
-        brand: brand || 'ZemiGo',
-        categoryName,
-        vendorName: vendorName || 'ZemiGo Seller',
-        price: Number(price),
-        originalPrice: Number(originalPrice) || Number(price),
-        imageUrl,
-      });
-      setName('');
-      setBrand('');
-      setPrice('');
-      setOriginalPrice('');
-      setImageFile(null);
-    } catch {
-      // Handled when Firebase .env is unconfigured
-    } finally {
-      setSaving(false);
-    }
-  };
-
   return (
     <div>
-      <PageHeader
-        title="Products"
-        subtitle="Catalog items stored in the shared `products` Firestore collection."
-      />
+      <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <h1 className="text-[24px] sm:text-[26px] font-extrabold text-[#111827] tracking-tight">
+            Products
+          </h1>
+          <p className="text-[14px] text-[#6B7280] mt-1">
+            Catalog items stored in the shared `products` Firestore collection.
+          </p>
+        </div>
 
-      <form
-        onSubmit={handleCreate}
-        className="bg-white rounded-2xl border border-[#ECEEF2] shadow-card p-5 mb-6 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 items-end"
-      >
-        <input
-          value={name}
-          onChange={(e) => setName(e.target.value)}
-          placeholder="Product Name"
-          required
-          className="rounded-xl border border-[#E5E7EB] px-3 py-2 text-[13.5px]"
-        />
-        <input
-          value={brand}
-          onChange={(e) => setBrand(e.target.value)}
-          placeholder="Brand"
-          className="rounded-xl border border-[#E5E7EB] px-3 py-2 text-[13.5px]"
-        />
-        <input
-          value={categoryName}
-          onChange={(e) => setCategoryName(e.target.value)}
-          placeholder="Category"
-          className="rounded-xl border border-[#E5E7EB] px-3 py-2 text-[13.5px]"
-        />
-        <input
-          value={vendorName}
-          onChange={(e) => setVendorName(e.target.value)}
-          placeholder="Vendor Name"
-          className="rounded-xl border border-[#E5E7EB] px-3 py-2 text-[13.5px]"
-        />
-        <input
-          type="number"
-          value={price}
-          onChange={(e) => setPrice(e.target.value)}
-          placeholder="Selling Price (₹)"
-          required
-          className="rounded-xl border border-[#E5E7EB] px-3 py-2 text-[13.5px]"
-        />
-        <input
-          type="number"
-          value={originalPrice}
-          onChange={(e) => setOriginalPrice(e.target.value)}
-          placeholder="MRP Price (₹)"
-          className="rounded-xl border border-[#E5E7EB] px-3 py-2 text-[13.5px]"
-        />
-        <input
-          type="file"
-          accept="image/*"
-          onChange={(e) => setImageFile(e.target.files?.[0] ?? null)}
-          className="text-[12px] text-[#6B7280]"
-        />
-        <button
-          type="submit"
-          disabled={saving}
-          className="rounded-xl bg-[#16A34A] hover:bg-[#15803D] text-white font-semibold text-[13.5px] py-2.5 px-4"
+        <Link
+          to="/products/add"
+          className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#16A34A] hover:bg-[#15803D] text-white font-semibold text-[13.5px] py-2.5 px-4 shadow-sm transition-colors self-start sm:self-auto"
         >
-          {saving ? 'Uploading...' : 'Add Product'}
-        </button>
-      </form>
+          <span>+ Add Product</span>
+        </Link>
+      </div>
+
+      {createdProductName && (
+        <div className="mb-5 rounded-xl border border-[#BBF7D0] bg-[#EAF7EF] px-4 py-3 text-[13.5px] font-medium text-[#15803D]">
+          Product &ldquo;{createdProductName}&rdquo; has been saved and published to the store catalog.
+        </div>
+      )}
 
       <div className="bg-white rounded-2xl border border-[#ECEEF2] shadow-card p-5 overflow-x-auto">
         <table className="w-full min-w-[680px] border-collapse">
@@ -463,11 +390,34 @@ export const ProductsPage: React.FC = () => {
               products.map((p) => (
                 <tr key={p.id}>
                   <td className="py-3 px-3 font-bold text-[#111827]">
-                    {p.name}
+                    <div className="flex items-center gap-3">
+                      {p.imageUrl ? (
+                        <img
+                          src={p.imageUrl}
+                          alt={p.name}
+                          className="h-10 w-10 rounded-lg border border-[#E5E7EB] object-cover shrink-0"
+                        />
+                      ) : (
+                        <div className="h-10 w-10 rounded-lg border border-[#E5E7EB] bg-[#F9FAFB] shrink-0" />
+                      )}
+                      <div>
+                        <div>{p.name}</div>
+                        {p.sku && (
+                          <div className="text-[11.5px] font-medium text-[#6B7280]">
+                            SKU: {p.sku}
+                          </div>
+                        )}
+                      </div>
+                    </div>
                   </td>
                   <td className="py-3 px-3 text-[#4B5563]">{p.vendorName}</td>
                   <td className="py-3 px-3 text-[#4B5563]">
-                    {p.categoryName}
+                    <div>{p.categoryName}</div>
+                    {p.subcategoryName && (
+                      <div className="text-[11.5px] text-[#6B7280]">
+                        {p.subcategoryName}
+                      </div>
+                    )}
                   </td>
                   <td className="py-3 px-3 text-right font-bold">
                     {formatINR(p.price)}

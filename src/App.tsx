@@ -3,6 +3,7 @@ import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 
 import { AdminLayout } from '@/components/layout/AdminLayout';
 import { AuthProvider } from '@/context/AuthContext';
+import { AddProductPage } from '@/pages/AddProductPage';
 import { DashboardPage } from '@/pages/DashboardPage';
 import { LoginPage } from '@/pages/LoginPage';
 import {
@@ -29,6 +30,7 @@ export const App: React.FC = () => {
             <Route index element={<DashboardPage />} />
             <Route path="vendors" element={<VendorsPage />} />
             <Route path="products" element={<ProductsPage />} />
+            <Route path="products/add" element={<AddProductPage />} />
             <Route path="categories" element={<CategoriesPage />} />
             <Route path="banners" element={<BannersPage />} />
             <Route path="orders" element={<OrdersPage />} />

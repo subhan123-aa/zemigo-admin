@@ -129,18 +129,26 @@ export interface AdminProductRecord {
   id: string;
   name: string;
   brand: string;
+  sku?: string;
+  description?: string;
   categoryId: string;
   categoryName: string;
+  subcategoryName?: string;
   vendorId: string;
   vendorName: string;
   price: number;
   originalPrice: number;
   stockQuantity?: number;
   inStock: boolean;
+  size?: string;
+  color?: string;
+  material?: string;
+  returnPolicy?: string;
   approvalStatus: ApprovalStatus;
   rejectionReason?: string;
   rating: number;
   imageUrl?: string;
+  images?: string[];
   createdAt: Date;
 }
 
@@ -152,6 +160,7 @@ export interface AdminCategoryRecord {
   icon?: string;
   imageUrl?: string;
   iconUrl?: string;
+  subcategories?: string[];
   displayOrder: number;
   productCount: number;
   active: boolean;
